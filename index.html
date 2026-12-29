@@ -1,0 +1,2608 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudySpark — Free AI Flashcards & Study Studio</title>
+  <meta name="description" content="A free, modern, privacy-first alternative to Quizlet powered by Google Gemini AI. Study with 3D flashcards, adaptive Learn mode, and customizable practice tests.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <script>
+    (function() {
+      try {
+        const saved = localStorage.getItem('studyspark_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .card-inner {
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .card-inner.no-transition {
+      transition: none !important;
+    }
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand -->
+        <button type="button" onclick="setMainTab('study')" class="flex items-center gap-2.5 text-left group focus:outline-none">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">StudySpark</span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">100% Free</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block leading-none mt-0.5">Zero logins · Browser-private · Gemini AI</p>
+          </div>
+        </button>
+
+        <!-- Desktop Primary Navigation -->
+        <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/60" aria-label="Primary">
+          <button type="button" id="navBtn-study" onclick="setMainTab('study')" class="nav-tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">Study Studio</button>
+          <button type="button" id="navBtn-ai" onclick="setMainTab('ai')" class="nav-tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-violet-500" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+            </svg>
+            AI Generator
+          </button>
+          <button type="button" id="navBtn-create" onclick="openCreatorNew()" class="nav-tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">Import / Create</button>
+        </nav>
+
+        <!-- Right Action Controls -->
+        <div class="flex items-center gap-2">
+          <button type="button" id="headerKeyStatusBtn" onclick="openModal('apiGuide')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors"></button>
+          <button type="button" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle Dark / Light Mode" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+            <svg id="themeIconSun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+            </svg>
+            <svg id="themeIconMoon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Primary Navigation -->
+      <div class="flex md:hidden items-center gap-1 pb-2.5 overflow-x-auto custom-scrollbar">
+        <button type="button" id="mobileNavBtn-study" onclick="setMainTab('study')" class="flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center">Study Studio</button>
+        <button type="button" id="mobileNavBtn-ai" onclick="setMainTab('ai')" class="flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center">AI Generator</button>
+        <button type="button" id="mobileNavBtn-create" onclick="openCreatorNew()" class="flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center">Import / Create</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Top Ad Container -->
+  <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <!-- AD_SLOT_TOP_BANNER -->
+    <div id="ad-slot-top-banner" class="w-full min-h-[60px] sm:min-h-[90px] rounded-xl border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-900/50 flex flex-col items-center justify-center text-center px-4 py-2 overflow-hidden">
+      <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 dark:text-slate-500">Advertisement · Top Banner Slot (728×90 / Responsive)</span>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Primary Workspace -->
+      <section id="mainWorkspace" class="lg:col-span-9 space-y-6 min-w-0"></section>
+
+      <!-- Right Sidebar -->
+      <aside class="lg:col-span-3 space-y-6">
+        <div id="sidebarStats" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm"></div>
+
+        <!-- AD_SLOT_SIDEBAR -->
+        <div id="ad-slot-sidebar" class="lg:sticky lg:top-24 w-full min-h-[250px] rounded-2xl border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-900/50 flex flex-col items-center justify-center text-center p-4 overflow-hidden">
+          <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 dark:text-slate-500">Advertisement · Sidebar Slot (300×250)</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+        <span class="font-semibold text-slate-700 dark:text-slate-200">StudySpark</span>
+        <span>·</span>
+        <span>100% client-side. Decks and your Gemini API key never leave your browser's localStorage.</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="openModal('apiGuide')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors font-medium">API Key Guide</button>
+        <span class="text-slate-300 dark:text-slate-700">|</span>
+        <!-- TIP_JAR_LINK -->
+        <a href="#support" id="tipJarLink" onclick="event.preventDefault(); openModal('support');" class="inline-flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors">
+          <svg class="w-3.5 h-3.5 text-rose-500" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
+          </svg>
+          Support This Free Tool
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Root -->
+  <div id="modalRoot" class="fixed inset-0 z-50 hidden"></div>
+
+  <!-- Toast Container -->
+  <div id="toastRoot" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    /* ==========================================================================
+       StudySpark — Complete Client-Side Flashcards, Learn, Test & Gemini AI App
+       ========================================================================== */
+
+    const STORAGE_KEYS = {
+      DECKS: 'studyspark_decks_v1',
+      ACTIVE_DECK: 'studyspark_active_deck_v1',
+      API_KEY: 'studyspark_gemini_key',
+      MODEL: 'studyspark_gemini_model',
+      THEME: 'studyspark_theme'
+    };
+
+    const SAMPLE_DECKS = [
+      {
+        id: 'sample_ap_bio_cells',
+        title: 'AP Biology: Cell Structure',
+        description: 'Essential eukaryotic organelles, membrane structures, and cellular functions for AP Biology.',
+        source: 'sample',
+        createdAt: 1700000000001,
+        masteredIds: [],
+        cards: [
+          {
+            id: 'bio_1',
+            term: 'Mitochondria',
+            definition: 'Double-membrane organelle that generates most of a eukaryotic cell\'s ATP via cellular respiration.',
+            distractors: [
+              'Organelle responsible for synthesizing polypeptide chains from mRNA templates',
+              'Membrane-bound plant compartment that stores water and maintains turgor pressure',
+              'Stack of flattened cisternae that modifies, sorts, and packages lipids and proteins'
+            ]
+          },
+          {
+            id: 'bio_2',
+            term: 'Ribosome',
+            definition: 'Molecular machine composed of rRNA and proteins that translates mRNA into polypeptide chains.',
+            distractors: [
+              'Double-membrane organelle that converts light energy into chemical energy',
+              'Acidic animal organelle containing hydrolytic enzymes to digest cellular waste',
+              'Network of microtubules and actin filaments providing structural support'
+            ]
+          },
+          {
+            id: 'bio_3',
+            term: 'Golgi Apparatus',
+            definition: 'Stack of flattened membranous sacs (cisternae) that modifies, sorts, and packages proteins and lipids for transport.',
+            distractors: [
+              'Subnuclear region where ribosomal RNA is transcribed and assembled',
+              'Smooth tubular membrane network that synthesizes lipids and detoxifies drugs',
+              'Selectively permeable phospholipid bilayer surrounding the entire cell'
+            ]
+          },
+          {
+            id: 'bio_4',
+            term: 'Rough Endoplasmic Reticulum',
+            definition: 'Membranous network studded with ribosomes that synthesizes and folds secretory and membrane proteins.',
+            distractors: [
+              'Rigid outer polysaccharide layer composed of cellulose that protects plant cells',
+              'Organelle that breaks down fatty acids and neutralizes hydrogen peroxide',
+              'Pair of microtubule structures that organize spindle fibers during mitosis'
+            ]
+          },
+          {
+            id: 'bio_5',
+            term: 'Smooth Endoplasmic Reticulum',
+            definition: 'Ribosome-free membrane network involved in lipid synthesis, calcium storage, and cellular detoxification.',
+            distractors: [
+              'Dense region inside the nucleus where ribosomal subunits are manufactured',
+              'Cytoplasmic channel through plant cell walls allowing direct cell communication',
+              'Inner folded membrane system where the citric acid cycle occurs'
+            ]
+          },
+          {
+            id: 'bio_6',
+            term: 'Lysosome',
+            definition: 'Membrane-enclosed organelle containing hydrolytic enzymes that digest macromolecules and recycle worn-out organelles.',
+            distractors: [
+              'Photosynthetic organelle containing chlorophyll in plant and algal cells',
+              'Large central storage sac regulating osmotic pressure in mature plant cells',
+              'Semi-fluid cytosolic matrix suspending organelles within the cell'
+            ]
+          },
+          {
+            id: 'bio_7',
+            term: 'Chloroplast',
+            definition: 'Double-membrane plant and algal organelle containing thylakoids and chlorophyll where photosynthesis occurs.',
+            distractors: [
+              'Organelle that performs oxidative phosphorylation to produce ATP in animal cells',
+              'Protein pore complex regulating RNA export across the nuclear envelope',
+              'Secretory vesicle fusing with the plasma membrane during exocytosis'
+            ]
+          },
+          {
+            id: 'bio_8',
+            term: 'Plasma Membrane',
+            definition: 'Fluid mosaic phospholipid bilayer with embedded proteins that selectively regulates transport into and out of the cell.',
+            distractors: [
+              'Rigid external structural boundary made of cellulose or peptidoglycan',
+              'Internal scaffolding of intermediate filaments anchoring organelles in place',
+              'Double-layered nuclear envelope perforated by nuclear pore complexes'
+            ]
+          },
+          {
+            id: 'bio_9',
+            term: 'Nucleolus',
+            definition: 'Non-membrane-bound region inside the nucleus where ribosomal RNA (rRNA) is transcribed and assembled into ribosome subunits.',
+            distractors: [
+              'Transport vesicle shuttling newly folded proteins from the ER to the Golgi',
+              'Region in prokaryotic cytoplasm where circular chromosomal DNA is concentrated',
+              'Oxidative organelle that converts toxic hydrogen peroxide into water'
+            ]
+          },
+          {
+            id: 'bio_10',
+            term: 'Peroxisome',
+            definition: 'Single-membrane organelle containing oxidative enzymes that break down fatty acids and detoxify hydrogen peroxide using catalase.',
+            distractors: [
+              'Barrel-shaped protein complex that degrades ubiquitin-tagged proteins in the cytosol',
+              'Flattened thylakoid disc inside chloroplasts where light reactions occur',
+              'Contractile organelle in freshwater protists that expels excess water'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'sample_world_history',
+        title: 'World History: Key Dates',
+        description: 'Turning points, treaties, revolutions, and global milestones across world history.',
+        source: 'sample',
+        createdAt: 1700000000002,
+        masteredIds: [],
+        cards: [
+          {
+            id: 'hist_1',
+            term: '1215 — Magna Carta',
+            definition: 'Royal charter sealed by King John of England establishing that the monarch was subject to the law.',
+            distractors: [
+              'Treaty ending the Thirty Years\' War and establishing state sovereignty',
+              'French royal decree granting religious toleration to Huguenots',
+              'Comprehensive Roman legal code compiled under Byzantine Emperor Justinian I'
+            ]
+          },
+          {
+            id: 'hist_2',
+            term: '1453 — Fall of Constantinople',
+            definition: 'Conquest of the Byzantine capital by Ottoman Sultan Mehmed II, ending the Byzantine Empire.',
+            distractors: [
+              'Treaty dividing overseas territories between Spain and Portugal',
+              'Beginning of the English Civil War between Royalists and Parliamentarians',
+              'Sacking of Rome by Visigothic forces under Alaric I'
+            ]
+          },
+          {
+            id: 'hist_3',
+            term: '1492 — Columbus Reaches the Americas',
+            definition: 'Spanish-sponsored transatlantic voyage initiating sustained global contact and the Columbian Exchange.',
+            distractors: [
+              'Vasco da Gama completing the first sea route around Africa to India',
+              'Ferdinand Magellan\'s expedition beginning the first circumnavigation',
+              'Arrival of Hernán Cortés in the Aztec capital of Tenochtitlan'
+            ]
+          },
+          {
+            id: 'hist_4',
+            term: '1517 — Ninety-Five Theses',
+            definition: 'Document by Martin Luther challenging Catholic indulgences and sparking the Protestant Reformation.',
+            distractors: [
+              'Opening of the Council of Trent to initiate the Catholic Counter-Reformation',
+              'Peace of Augsburg permitting German rulers to select Lutheranism or Catholicism',
+              'Act of Supremacy declaring Henry VIII supreme head of the Church of England'
+            ]
+          },
+          {
+            id: 'hist_5',
+            term: '1648 — Peace of Westphalia',
+            definition: 'Treaties ending the Thirty Years\' War and establishing the modern principle of territorial state sovereignty.',
+            distractors: [
+              'Glorious Revolution establishing parliamentary supremacy in Britain',
+              'Treaty of Utrecht ending the War of the Spanish Succession',
+              'Adoption of the English Bill of Rights restricting royal taxation'
+            ]
+          },
+          {
+            id: 'hist_6',
+            term: '1776 — U.S. Declaration of Independence',
+            definition: 'Document adopted by the Second Continental Congress asserting colonial independence and natural rights.',
+            distractors: [
+              'Ratification of the United States Constitution at the Philadelphia Convention',
+              'Signing of the Treaty of Paris formally ending the Revolutionary War',
+              'Issuance of the French Declaration of the Rights of Man and of the Citizen'
+            ]
+          },
+          {
+            id: 'hist_7',
+            term: '1789 — Start of the French Revolution',
+            definition: 'Revolutionary upheaval marked by the Estates-General, Storming of the Bastille, and end of absolutism.',
+            distractors: [
+              'Napoleon Bonaparte crowning himself Emperor of the French at Notre-Dame',
+              'Congress of Vienna redrawing European borders after Napoleon\'s defeat',
+              'Seven Years\' War concluding with the Treaty of Paris'
+            ]
+          },
+          {
+            id: 'hist_8',
+            term: '1914 — Outbreak of World War I',
+            definition: 'Global war triggered by the assassination of Archduke Franz Ferdinand and European alliance systems.',
+            distractors: [
+              'Signing of the Treaty of Versailles imposing reparations on Germany',
+              'Bolshevik Revolution overthrowing the Russian Provisional Government',
+              'Wall Street Crash triggering the global Great Depression'
+            ]
+          },
+          {
+            id: 'hist_9',
+            term: '1945 — End of WWII & UN Founding',
+            definition: 'Allied victory in Europe and the Pacific, followed by the creation of the United Nations.',
+            distractors: [
+              'Announcement of the Marshall Plan to rebuild Western Europe',
+              'Formation of the North Atlantic Treaty Organization (NATO)',
+              'Outbreak of the Korean War across the 38th parallel'
+            ]
+          },
+          {
+            id: 'hist_10',
+            term: '1989 — Fall of the Berlin Wall',
+            definition: 'Breach of the barrier dividing East and West Berlin, symbolizing the end of Cold War division in Europe.',
+            distractors: [
+              'Formal dissolution of the Soviet Union into fifteen independent republics',
+              'Signing of the Maastricht Treaty creating the European Union',
+              'Cuban Missile Crisis bringing the superpowers near nuclear confrontation'
+            ]
+          }
+        ]
+      }
+    ];
+
+    /* Storage Helpers */
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function safeRemoveStorage(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {}
+    }
+
+    function cloneSampleDecks() {
+      return JSON.parse(JSON.stringify(SAMPLE_DECKS));
+    }
+
+    function uid(prefix) {
+      return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function normalizeText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[.,!?;:'"()\[\]{}-]/g, ' ')
+        .split(' ')
+        .filter(Boolean)
+        .join(' ');
+    }
+
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const temp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = temp;
+      }
+      return copy;
+    }
+
+    /* Application State */
+    let state = {
+      decks: [],
+      activeDeckId: null,
+      mainTab: 'study',
+      studyMode: 'flashcards',
+      apiKey: '',
+      showApiKeyText: false,
+      selectedModel: 'gemini-4-hydrogen',
+      flashcards: {
+        order: [],
+        index: 0,
+        flipped: false,
+        shuffled: false,
+        startWithDef: false
+      },
+      learn: {
+        items: [],
+        activeId: null,
+        turn: 0,
+        direction: 'term-to-def',
+        currentMode: 'mc',
+        currentOptions: [],
+        answered: false,
+        wasCorrect: false,
+        selectedOption: null,
+        userTyped: '',
+        overridden: false,
+        focusCardIds: null
+      },
+      test: {
+        phase: 'config',
+        config: {
+          count: 10,
+          includeMC: true,
+          includeTF: true,
+          direction: 'term-to-def'
+        },
+        questions: [],
+        answers: {},
+        results: null
+      },
+      ai: {
+        prompt: '',
+        customTitle: '',
+        count: 10,
+        difficulty: 'AP / Honors',
+        loading: false,
+        statusMsg: '',
+        error: '',
+        lastDeckId: null
+      },
+      editor: {
+        editingDeckId: null,
+        title: '',
+        description: '',
+        cards: [],
+        importText: '',
+        delimiter: ' - ',
+        customDelimiter: '|'
+      },
+      cardsSearch: '',
+      modal: null,
+      confirmData: null
+    };
+
+    let handledSpaceKey = false;
+
+    /* Initialization */
+    function initState() {
+      const storedDecksRaw = safeGetStorage(STORAGE_KEYS.DECKS);
+      if (storedDecksRaw) {
+        try {
+          const parsed = JSON.parse(storedDecksRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.decks = parsed;
+          } else {
+            state.decks = cloneSampleDecks();
+            saveDecks();
+          }
+        } catch (e) {
+          state.decks = cloneSampleDecks();
+          saveDecks();
+        }
+      } else {
+        state.decks = cloneSampleDecks();
+        saveDecks();
+      }
+
+      const savedActive = safeGetStorage(STORAGE_KEYS.ACTIVE_DECK);
+      if (savedActive && state.decks.some(d => d.id === savedActive)) {
+        state.activeDeckId = savedActive;
+      } else {
+        state.activeDeckId = state.decks[0]?.id || null;
+      }
+
+      state.apiKey = safeGetStorage(STORAGE_KEYS.API_KEY) || '';
+      const savedModel = safeGetStorage(STORAGE_KEYS.MODEL);
+      if (savedModel === 'gemini-4-hydrogen' || savedModel === 'gemini-3.8-flash') {
+        state.selectedModel = savedModel;
+      }
+
+      syncDeckSessions(true);
+      resetEditorBlank();
+      renderAll();
+    }
+
+    function saveDecks() {
+      safeSetStorage(STORAGE_KEYS.DECKS, JSON.stringify(state.decks));
+    }
+
+    function getActiveDeck() {
+      return state.decks.find(d => d.id === state.activeDeckId) || state.decks[0] || null;
+    }
+
+    function syncDeckSessions(resetTestConfig) {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      if (!Array.isArray(deck.masteredIds)) deck.masteredIds = [];
+      state.flashcards.order = deck.cards.map((_, i) => i);
+      state.flashcards.index = 0;
+      state.flashcards.flipped = false;
+      state.flashcards.shuffled = false;
+      state.cardsSearch = '';
+      if (resetTestConfig) {
+        state.test.phase = 'config';
+        state.test.config.count = Math.min(10, Math.max(1, deck.cards.length));
+        state.test.questions = [];
+        state.test.answers = {};
+        state.test.results = null;
+      }
+      initLearnSession(null);
+    }
+
+    /* Theme Management */
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      safeSetStorage(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+      showToast(isDark ? 'Dark mode enabled' : 'Light mode enabled', 'info');
+    }
+
+    /* Toast Notifications */
+    function showToast(message, type) {
+      const root = document.getElementById('toastRoot');
+      if (!root) return;
+      const el = document.createElement('div');
+      const palette = type === 'error'
+        ? 'bg-rose-600 text-white border-rose-500'
+        : type === 'success'
+          ? 'bg-emerald-600 text-white border-emerald-500'
+          : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-700 dark:border-slate-300';
+      el.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-up ' + palette;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    /* Distractor Builder for Learn & Test */
+    function getQuizOptions(deck, card, direction, desiredCount) {
+      const correctText = direction === 'def-to-term' ? card.term : card.definition;
+      const options = [correctText];
+      const seen = new Set([normalizeText(correctText)]);
+
+      if (direction !== 'def-to-term' && Array.isArray(card.distractors)) {
+        for (const dist of shuffleArray(card.distractors)) {
+          const trimmed = String(dist || '').trim();
+          const norm = normalizeText(trimmed);
+          if (trimmed && !seen.has(norm)) {
+            seen.add(norm);
+            options.push(trimmed);
+            if (options.length >= desiredCount) break;
+          }
+        }
+      }
+
+      if (options.length < desiredCount) {
+        const otherCards = shuffleArray(deck.cards.filter(c => c.id !== card.id));
+        for (const other of otherCards) {
+          const candidate = direction === 'def-to-term' ? other.term : other.definition;
+          const trimmed = String(candidate || '').trim();
+          const norm = normalizeText(trimmed);
+          if (trimmed && !seen.has(norm)) {
+            seen.add(norm);
+            options.push(trimmed);
+            if (options.length >= desiredCount) break;
+          }
+        }
+      }
+
+      return shuffleArray(options);
+    }
+
+    function getFalseStatementText(deck, card, direction) {
+      const correctText = direction === 'def-to-term' ? card.term : card.definition;
+      const correctNorm = normalizeText(correctText);
+
+      if (direction !== 'def-to-term' && Array.isArray(card.distractors)) {
+        const valid = card.distractors.filter(d => d && normalizeText(d) !== correctNorm);
+        if (valid.length > 0) {
+          return valid[Math.floor(Math.random() * valid.length)];
+        }
+      }
+
+      const others = deck.cards.filter(c => c.id !== card.id);
+      if (others.length > 0) {
+        const picked = others[Math.floor(Math.random() * others.length)];
+        const cand = direction === 'def-to-term' ? picked.term : picked.definition;
+        if (cand && normalizeText(cand) !== correctNorm) return cand;
+      }
+      return null;
+    }
+
+    /* Navigation & Deck Selection */
+    function setMainTab(tab) {
+      state.mainTab = tab;
+      renderAll();
+    }
+
+    function setStudyMode(mode) {
+      state.studyMode = mode;
+      if (mode === 'learn' && state.learn.items.length === 0) {
+        initLearnSession(null);
+      }
+      renderAll();
+    }
+
+    function selectDeck(deckId) {
+      if (!state.decks.some(d => d.id === deckId)) return;
+      state.activeDeckId = deckId;
+      safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, deckId);
+      syncDeckSessions(true);
+      state.mainTab = 'study';
+      renderAll();
+    }
+
+    function toggleCardMastered(cardId) {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      if (!Array.isArray(deck.masteredIds)) deck.masteredIds = [];
+      const idx = deck.masteredIds.indexOf(cardId);
+      if (idx === -1) {
+        deck.masteredIds.push(cardId);
+      } else {
+        deck.masteredIds.splice(idx, 1);
+      }
+      saveDecks();
+      renderAll();
+    }
+
+    function confirmDeleteDeck(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      if (state.decks.length <= 1) {
+        showToast('Keep at least one study deck or create a new one first.', 'error');
+        return;
+      }
+      state.confirmData = {
+        title: 'Delete Study Deck?',
+        message: 'Are you sure you want to delete "' + deck.title + '" (' + deck.cards.length + ' cards)? This cannot be undone.',
+        confirmLabel: 'Delete Deck',
+        onConfirm: () => {
+          state.decks = state.decks.filter(d => d.id !== deckId);
+          if (state.activeDeckId === deckId) {
+            state.activeDeckId = state.decks[0]?.id || null;
+            safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, state.activeDeckId || '');
+            syncDeckSessions(true);
+          }
+          saveDecks();
+          closeModal();
+          renderAll();
+          showToast('Deck deleted', 'info');
+        }
+      };
+      openModal('confirm');
+    }
+
+    function resetSampleDecks() {
+      const samples = cloneSampleDecks();
+      const existingCustom = state.decks.filter(d => d.source !== 'sample');
+      state.decks = samples.concat(existingCustom);
+      if (!state.decks.some(d => d.id === state.activeDeckId)) {
+        state.activeDeckId = state.decks[0].id;
+        safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, state.activeDeckId);
+      }
+      saveDecks();
+      syncDeckSessions(true);
+      renderAll();
+      showToast('Pre-loaded sample decks restored!', 'success');
+    }
+
+    /* Flashcards Actions */
+    function flipFlashcard() {
+      const inner = document.getElementById('flashcardInner');
+      state.flashcards.flipped = !state.flashcards.flipped;
+      if (inner) {
+        inner.classList.toggle('is-flipped', state.flashcards.flipped);
+      }
+    }
+
+    function stepFlashcard(delta) {
+      const total = state.flashcards.order.length;
+      if (total === 0) return;
+      state.flashcards.index = (state.flashcards.index + delta + total) % total;
+      state.flashcards.flipped = false;
+      renderFlashcardOnly(true);
+    }
+
+    function shuffleFlashcards() {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      state.flashcards.order = shuffleArray(deck.cards.map((_, i) => i));
+      state.flashcards.index = 0;
+      state.flashcards.flipped = false;
+      state.flashcards.shuffled = true;
+      renderFlashcardOnly(true);
+      showToast('Cards shuffled!', 'info');
+    }
+
+    function resetFlashcardOrder() {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      state.flashcards.order = deck.cards.map((_, i) => i);
+      state.flashcards.index = 0;
+      state.flashcards.flipped = false;
+      state.flashcards.shuffled = false;
+      renderFlashcardOnly(true);
+      showToast('Original order restored', 'info');
+    }
+
+    function toggleFlashcardDirection() {
+      state.flashcards.startWithDef = !state.flashcards.startWithDef;
+      state.flashcards.flipped = false;
+      renderFlashcardOnly(true);
+    }
+
+    function jumpToFlashcard(cardIndex) {
+      const pos = state.flashcards.order.indexOf(cardIndex);
+      if (pos !== -1) {
+        state.flashcards.index = pos;
+      } else {
+        state.flashcards.index = 0;
+      }
+      state.flashcards.flipped = false;
+      state.studyMode = 'flashcards';
+      renderAll();
+    }
+
+    function renderFlashcardOnly(disableFlipTransition) {
+      const deck = getActiveDeck();
+      if (!deck || state.mainTab !== 'study' || state.studyMode !== 'flashcards') return;
+      renderWorkspace();
+      if (disableFlipTransition) {
+        const inner = document.getElementById('flashcardInner');
+        if (inner) {
+          inner.classList.add('no-transition');
+          inner.offsetHeight;
+          requestAnimationFrame(() => inner.classList.remove('no-transition'));
+        }
+      }
+    }
+
+    /* Learn Mode Engine */
+    function initLearnSession(focusIds) {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      const targetCards = Array.isArray(focusIds) && focusIds.length > 0
+        ? deck.cards.filter(c => focusIds.includes(c.id))
+        : deck.cards;
+      const shuffled = shuffleArray(targetCards);
+      state.learn = {
+        items: shuffled.map((card, idx) => ({
+          card,
+          level: 0,
+          misses: 0,
+          lastSeenTurn: -1000 + idx
+        })),
+        activeId: null,
+        turn: 0,
+        direction: state.learn?.direction || 'term-to-def',
+        currentMode: 'mc',
+        currentOptions: [],
+        answered: false,
+        wasCorrect: false,
+        selectedOption: null,
+        userTyped: '',
+        overridden: false,
+        focusCardIds: Array.isArray(focusIds) && focusIds.length > 0 ? focusIds.slice() : null
+      };
+      pickNextLearnCard();
+    }
+
+    function pickNextLearnCard() {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      const remaining = state.learn.items.filter(item => item.level < 2);
+      if (remaining.length === 0) {
+        state.learn.activeId = null;
+        return;
+      }
+      let pool = remaining;
+      if (remaining.length > 1 && state.learn.activeId) {
+        pool = remaining.filter(item => item.card.id !== state.learn.activeId);
+      }
+      pool.sort((a, b) => a.lastSeenTurn - b.lastSeenTurn);
+      const next = pool[0];
+      state.learn.activeId = next.card.id;
+      state.learn.currentMode = next.level === 0 ? 'mc' : 'type';
+      state.learn.answered = false;
+      state.learn.wasCorrect = false;
+      state.learn.selectedOption = null;
+      state.learn.userTyped = '';
+      state.learn.overridden = false;
+
+      if (state.learn.currentMode === 'mc') {
+        state.learn.currentOptions = getQuizOptions(deck, next.card, state.learn.direction, 4);
+      } else {
+        state.learn.currentOptions = [];
+      }
+    }
+
+    function setLearnDirection(dir) {
+      state.learn.direction = dir;
+      initLearnSession(state.learn.focusCardIds);
+      renderWorkspace();
+    }
+
+    function answerLearnMC(optIndex) {
+      if (state.learn.answered) return;
+      const item = state.learn.items.find(i => i.card.id === state.learn.activeId);
+      if (!item) return;
+      const chosen = state.learn.currentOptions[optIndex];
+      const expected = state.learn.direction === 'def-to-term' ? item.card.term : item.card.definition;
+      const correct = normalizeText(chosen) === normalizeText(expected);
+
+      state.learn.turn += 1;
+      item.lastSeenTurn = state.learn.turn;
+      state.learn.answered = true;
+      state.learn.wasCorrect = correct;
+      state.learn.selectedOption = optIndex;
+
+      if (correct) {
+        item.level = 1;
+      } else {
+        item.level = 0;
+        item.misses += 1;
+      }
+      renderWorkspace();
+      setTimeout(() => document.getElementById('learnNextBtn')?.focus(), 30);
+    }
+
+    function submitLearnTyped(giveUp) {
+      if (state.learn.answered) return;
+      const item = state.learn.items.find(i => i.card.id === state.learn.activeId);
+      if (!item) return;
+      const inputEl = document.getElementById('learnTypedInput');
+      const typed = giveUp ? '' : (inputEl ? inputEl.value : state.learn.userTyped);
+      const expected = state.learn.direction === 'def-to-term' ? item.card.term : item.card.definition;
+      const normTyped = normalizeText(typed);
+      const normExpected = normalizeText(expected);
+      const correct = !giveUp && normTyped.length > 0 && normTyped === normExpected;
+
+      state.learn.turn += 1;
+      item.lastSeenTurn = state.learn.turn;
+      state.learn.answered = true;
+      state.learn.wasCorrect = correct;
+      state.learn.userTyped = typed;
+
+      if (correct) {
+        item.level = 2;
+        markCardMasteredIfNeeded(item.card.id);
+      } else {
+        item.level = 0;
+        item.misses += 1;
+      }
+      renderWorkspace();
+      setTimeout(() => document.getElementById('learnNextBtn')?.focus(), 30);
+    }
+
+    function overrideLearnCorrect() {
+      if (!state.learn.answered || state.learn.wasCorrect) return;
+      const item = state.learn.items.find(i => i.card.id === state.learn.activeId);
+      if (!item) return;
+      item.level = 2;
+      if (item.misses > 0) item.misses -= 1;
+      state.learn.wasCorrect = true;
+      state.learn.overridden = true;
+      markCardMasteredIfNeeded(item.card.id);
+      renderWorkspace();
+      setTimeout(() => document.getElementById('learnNextBtn')?.focus(), 30);
+    }
+
+    function markCardMasteredIfNeeded(cardId) {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      if (!Array.isArray(deck.masteredIds)) deck.masteredIds = [];
+      if (!deck.masteredIds.includes(cardId)) {
+        deck.masteredIds.push(cardId);
+        saveDecks();
+        renderSidebarStats();
+      }
+    }
+
+    function advanceLearnMode() {
+      pickNextLearnCard();
+      renderWorkspace();
+      if (state.learn.currentMode === 'type') {
+        setTimeout(() => document.getElementById('learnTypedInput')?.focus(), 30);
+      }
+    }
+
+    /* Test Mode Engine */
+    function generatePracticeTest() {
+      const deck = getActiveDeck();
+      if (!deck || deck.cards.length === 0) return;
+      const cfg = state.test.config;
+      if (!cfg.includeMC && !cfg.includeTF) {
+        showToast('Select at least one question type (Multiple Choice or True/False).', 'error');
+        return;
+      }
+      const count = Math.max(1, Math.min(deck.cards.length, parseInt(cfg.count, 10) || deck.cards.length));
+      const selectedCards = shuffleArray(deck.cards).slice(0, count);
+      const enabledTypes = [];
+      if (cfg.includeMC) enabledTypes.push('mc');
+      if (cfg.includeTF) enabledTypes.push('tf');
+
+      const questions = selectedCards.map((card, idx) => {
+        const qType = enabledTypes[idx % enabledTypes.length];
+        const dir = cfg.direction === 'mixed'
+          ? (Math.random() < 0.5 ? 'term-to-def' : 'def-to-term')
+          : cfg.direction;
+        const promptText = dir === 'def-to-term' ? card.definition : card.term;
+        const expectedText = dir === 'def-to-term' ? card.term : card.definition;
+
+        if (qType === 'mc') {
+          const options = getQuizOptions(deck, card, dir, 4);
+          return {
+            id: 'q_' + idx,
+            cardId: card.id,
+            type: 'mc',
+            direction: dir,
+            prompt: promptText,
+            options,
+            correctAnswer: expectedText,
+            card
+          };
+        } else {
+          let isTrue = Math.random() < 0.5;
+          let shownAnswer = expectedText;
+          if (!isTrue) {
+            const fake = getFalseStatementText(deck, card, dir);
+            if (fake) {
+              shownAnswer = fake;
+            } else {
+              isTrue = true;
+            }
+          }
+          return {
+            id: 'q_' + idx,
+            cardId: card.id,
+            type: 'tf',
+            direction: dir,
+            prompt: promptText,
+            shownStatement: shownAnswer,
+            isTrue,
+            correctAnswer: isTrue ? 'True' : 'False',
+            actualAnswer: expectedText,
+            card
+          };
+        }
+      });
+
+      state.test.phase = 'taking';
+      state.test.questions = questions;
+      state.test.answers = {};
+      state.test.results = null;
+      renderWorkspace();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setTestAnswer(qId, value) {
+      state.test.answers[qId] = value;
+      renderWorkspace();
+    }
+
+    function submitPracticeTest() {
+      const questions = state.test.questions;
+      if (!questions.length) return;
+      let correctTotal = 0;
+      let mcTotal = 0;
+      let mcCorrect = 0;
+      let tfTotal = 0;
+      let tfCorrect = 0;
+      const missedIds = [];
+
+      const breakdown = questions.map(q => {
+        const userAns = state.test.answers[q.id];
+        const isCorrect = userAns !== undefined && normalizeText(userAns) === normalizeText(q.correctAnswer);
+        if (isCorrect) correctTotal += 1;
+        else missedIds.push(q.cardId);
+        if (q.type === 'mc') {
+          mcTotal += 1;
+          if (isCorrect) mcCorrect += 1;
+        } else {
+          tfTotal += 1;
+          if (isCorrect) tfCorrect += 1;
+        }
+        return { ...q, userAnswer: userAns, isCorrect };
+      });
+
+      state.test.results = {
+        total: questions.length,
+        correct: correctTotal,
+        percent: Math.round((correctTotal / questions.length) * 100),
+        mcTotal,
+        mcCorrect,
+        tfTotal,
+        tfCorrect,
+        missedIds: Array.from(new Set(missedIds)),
+        breakdown
+      };
+      state.test.phase = 'results';
+      renderWorkspace();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function launchLearnFromMissed(missedIds) {
+      state.studyMode = 'learn';
+      initLearnSession(missedIds);
+      renderAll();
+    }
+
+    /* Deck Editor & Bulk Importer */
+    function resetEditorBlank() {
+      state.editor = {
+        editingDeckId: null,
+        title: '',
+        description: '',
+        cards: [
+          { id: uid('c'), term: '', definition: '', distractors: [] },
+          { id: uid('c'), term: '', definition: '', distractors: [] },
+          { id: uid('c'), term: '', definition: '', distractors: [] }
+        ],
+        importText: '',
+        delimiter: ' - ',
+        customDelimiter: '|'
+      };
+    }
+
+    function openCreatorNew() {
+      resetEditorBlank();
+      state.mainTab = 'create';
+      renderAll();
+    }
+
+    function openDeckInEditor(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      state.editor = {
+        editingDeckId: deck.id,
+        title: deck.title,
+        description: deck.description || '',
+        cards: deck.cards.map(c => ({
+          id: c.id || uid('c'),
+          term: c.term || '',
+          definition: c.definition || '',
+          distractors: Array.isArray(c.distractors) ? c.distractors.slice() : []
+        })),
+        importText: '',
+        delimiter: ' - ',
+        customDelimiter: '|'
+      };
+      state.mainTab = 'create';
+      renderAll();
+    }
+
+    function parseBulkImportText(text, delimiterChoice, customDelim) {
+      const lines = String(text || '')
+        .split(String.fromCharCode(10))
+        .map(line => line.replace(String.fromCharCode(13), '').trim())
+        .filter(Boolean);
+      const sep = delimiterChoice === 'tab'
+        ? String.fromCharCode(9)
+        : delimiterChoice === 'custom'
+          ? (customDelim || '|')
+          : delimiterChoice;
+      const parsed = [];
+      let skipped = 0;
+
+      for (const line of lines) {
+        const idx = line.indexOf(sep);
+        if (idx === -1 && delimiterChoice === ' - ') {
+          const fallbackIdx = line.indexOf('-');
+          if (fallbackIdx > 0) {
+            const term = line.slice(0, fallbackIdx).trim();
+            const def = line.slice(fallbackIdx + 1).trim();
+            if (term && def) { parsed.push({ term, definition: def }); continue; }
+          }
+          skipped += 1;
+          continue;
+        }
+        if (idx === -1) { skipped += 1; continue; }
+        const term = line.slice(0, idx).trim();
+        const def = line.slice(idx + sep.length).trim();
+        if (term && def) {
+          parsed.push({ term, definition: def });
+        } else {
+          skipped += 1;
+        }
+      }
+      return { parsed, skipped };
+    }
+
+    function applyBulkImportToEditor(replaceExisting) {
+      const { parsed } = parseBulkImportText(state.editor.importText, state.editor.delimiter, state.editor.customDelimiter);
+      if (parsed.length === 0) {
+        showToast('No valid Term - Definition lines found to import.', 'error');
+        return;
+      }
+      const newCards = parsed.map(item => ({ id: uid('c'), term: item.term, definition: item.definition, distractors: [] }));
+      if (replaceExisting) {
+        state.editor.cards = newCards;
+      } else {
+        const nonEmptyExisting = state.editor.cards.filter(c => c.term.trim() || c.definition.trim());
+        state.editor.cards = nonEmptyExisting.concat(newCards);
+      }
+      state.editor.importText = '';
+      renderWorkspace();
+      showToast('Added ' + newCards.length + ' cards to deck editor!', 'success');
+    }
+
+    function loadSampleImportText() {
+      const sampleLines = [
+        'Photosynthesis - Process by which plants convert light energy into chemical energy (glucose)',
+        'Osmosis - Net movement of water molecules across a selectively permeable membrane',
+        'Homeostasis - Maintenance of a relatively stable internal physiological environment',
+        'Enzyme - Biological catalyst, usually a protein, that lowers activation energy',
+        'Mitosis - Cell division producing two genetically identical daughter nuclei'
+      ];
+      state.editor.importText = sampleLines.join(String.fromCharCode(10));
+      state.editor.delimiter = ' - ';
+      if (!state.editor.title.trim()) state.editor.title = 'Biology Quick Review';
+      renderWorkspace();
+    }
+
+    function addEditorCard() {
+      state.editor.cards.push({ id: uid('c'), term: '', definition: '', distractors: [] });
+      renderWorkspace();
+    }
+
+    function removeEditorCard(idx) {
+      if (state.editor.cards.length <= 1) {
+        showToast('A deck needs at least 1 card.', 'error');
+        return;
+      }
+      state.editor.cards.splice(idx, 1);
+      renderWorkspace();
+    }
+
+    function updateEditorCardField(idx, field, val) {
+      if (state.editor.cards[idx]) {
+        state.editor.cards[idx][field] = val;
+      }
+    }
+
+    function saveEditorDeck() {
+      let workingCards = state.editor.cards.slice();
+      if (state.editor.importText.trim()) {
+        const { parsed } = parseBulkImportText(state.editor.importText, state.editor.delimiter, state.editor.customDelimiter);
+        if (parsed.length > 0) {
+          const nonEmpty = workingCards.filter(c => c.term.trim() || c.definition.trim());
+          workingCards = nonEmpty.concat(parsed.map(p => ({ id: uid('c'), term: p.term, definition: p.definition, distractors: [] })));
+        }
+      }
+
+      const cleanCards = workingCards
+        .map(c => ({
+          id: c.id || uid('c'),
+          term: String(c.term || '').trim(),
+          definition: String(c.definition || '').trim(),
+          distractors: Array.isArray(c.distractors) ? c.distractors : []
+        }))
+        .filter(c => c.term && c.definition);
+
+      if (cleanCards.length === 0) {
+        showToast('Add at least 1 card with both a Term and a Definition.', 'error');
+        return;
+      }
+
+      const title = String(state.editor.title || '').trim() || 'Untitled Study Deck';
+      const description = String(state.editor.description || '').trim() || (cleanCards.length + ' custom flashcards saved in browser.');
+
+      if (state.editor.editingDeckId) {
+        const existing = state.decks.find(d => d.id === state.editor.editingDeckId);
+        if (existing) {
+          existing.title = title;
+          existing.description = description;
+          existing.cards = cleanCards;
+          saveDecks();
+          state.activeDeckId = existing.id;
+          safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, existing.id);
+          syncDeckSessions(true);
+          state.mainTab = 'study';
+          state.studyMode = 'flashcards';
+          renderAll();
+          showToast('Deck updated and saved to localStorage!', 'success');
+          return;
+        }
+      }
+
+      const newDeck = {
+        id: uid('deck'),
+        title,
+        description,
+        source: 'custom',
+        createdAt: Date.now(),
+        masteredIds: [],
+        cards: cleanCards
+      };
+      state.decks.unshift(newDeck);
+      saveDecks();
+      state.activeDeckId = newDeck.id;
+      safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, newDeck.id);
+      syncDeckSessions(true);
+      state.mainTab = 'study';
+      state.studyMode = 'flashcards';
+      renderAll();
+      showToast('Deck "' + title + '" created and saved!', 'success');
+    }
+
+    /* Export Deck Text */
+    function getDeckExportText(deck) {
+      if (!deck) return '';
+      return deck.cards.map(c => c.term + ' - ' + c.definition).join(String.fromCharCode(10));
+    }
+
+    function copyDeckToClipboard(deckId) {
+      const deck = state.decks.find(d => d.id === deckId) || getActiveDeck();
+      if (!deck) return;
+      const text = getDeckExportText(deck);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Copied ' + deck.cards.length + ' cards (Term - Definition) to clipboard!', 'success');
+        }).catch(() => {
+          openModal('export');
+        });
+      } else {
+        openModal('export');
+      }
+    }
+
+    /* Gemini AI Integration (Direct Browser Fetch + Structured JSON Output) */
+    function saveApiKeyFromInput(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const val = input.value.trim();
+      if (!val) {
+        showToast('Please paste a valid Gemini API key first.', 'error');
+        return;
+      }
+      state.apiKey = val;
+      safeSetStorage(STORAGE_KEYS.API_KEY, val);
+      renderAll();
+      showToast('Gemini API key saved securely in your browser localStorage.', 'success');
+    }
+
+    function clearApiKey() {
+      state.apiKey = '';
+      safeRemoveStorage(STORAGE_KEYS.API_KEY);
+      renderAll();
+      showToast('Gemini API key removed from browser storage.', 'info');
+    }
+
+    function setSelectedModel(model) {
+      state.selectedModel = model;
+      safeSetStorage(STORAGE_KEYS.MODEL, model);
+      renderWorkspace();
+    }
+
+    function setAiExample(topic) {
+      state.ai.prompt = topic;
+      state.ai.error = '';
+      renderWorkspace();
+    }
+
+    async function callGeminiGenerate(apiKey, model, payload, attempt) {
+      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        let errMessage = 'Gemini API request failed (HTTP ' + response.status + ').';
+        try {
+          const errJson = await response.json();
+          if (errJson && errJson.error && errJson.error.message) {
+            errMessage = errJson.error.message;
+          }
+        } catch (e) {}
+        if (response.status === 503 && attempt < 1) {
+          state.ai.statusMsg = 'Gemini model is temporarily busy, retrying automatically...';
+          renderWorkspace();
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          return callGeminiGenerate(apiKey, model, payload, attempt + 1);
+        }
+        const err = new Error(errMessage);
+        err.status = response.status;
+        throw err;
+      }
+
+      return response.json();
+    }
+
+    async function generateDeckWithGemini() {
+      if (state.ai.loading) return;
+      const apiKey = state.apiKey.trim();
+      if (!apiKey) {
+        state.ai.error = 'Please enter and save your free Google Gemini API key above before generating.';
+        renderWorkspace();
+        openModal('apiGuide');
+        return;
+      }
+
+      const notes = state.ai.prompt.trim();
+      if (!notes || notes.length < 3) {
+        state.ai.error = 'Please paste study notes or enter a topic (e.g., "Cellular Respiration" or "Constitutional Amendments").';
+        renderWorkspace();
+        return;
+      }
+
+      const count = Math.max(3, Math.min(25, parseInt(state.ai.count, 10) || 10));
+      const model = state.selectedModel || 'gemini-4-hydrogen';
+
+      state.ai.loading = true;
+      state.ai.error = '';
+      state.ai.lastDeckId = null;
+      state.ai.statusMsg = 'Generating ' + count + ' flashcards & quiz distractors with ' + model + '...';
+      renderWorkspace();
+
+      const promptLines = [
+        'Create exactly ' + count + ' high-yield study flashcards at a ' + state.ai.difficulty + ' academic level based on the study notes or topic below.',
+        'Requirements:',
+        '1. Each term should be clear, specific, and testable.',
+        '2. Each definition should be accurate, concise (1-2 sentences), and self-contained.',
+        '3. For every card, generate exactly 3 plausible but clearly incorrect distractor definitions that match the domain and length of the real definition (for multiple-choice quizzes).',
+        '',
+        'Study Notes / Topic:',
+        notes
+      ];
+
+      const payload = {
+        systemInstruction: {
+          parts: [{
+            text: 'You are an expert educational flashcard designer. Return valid JSON matching the requested schema only.'
+          }]
+        },
+        contents: [{
+          role: 'user',
+          parts: [{ text: promptLines.join(String.fromCharCode(10)) }]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              description: { type: 'STRING' },
+              cards: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    term: { type: 'STRING' },
+                    definition: { type: 'STRING' },
+                    distractors: {
+                      type: 'ARRAY',
+                      items: { type: 'STRING' }
+                    }
+                  },
+                  required: ['term', 'definition', 'distractors']
+                }
+              }
+            },
+            required: ['title', 'description', 'cards']
+          },
+          thinkingConfig: {
+            thinkingLevel: 'LOW'
+          },
+          maxOutputTokens: 16384
+        }
+      };
+
+      try {
+        const data = await callGeminiGenerate(apiKey, model, payload, 0);
+        const candidate = data && Array.isArray(data.candidates) ? data.candidates[0] : null;
+        const parts = candidate && candidate.content && Array.isArray(candidate.content.parts)
+          ? candidate.content.parts
+          : [];
+        let rawText = parts
+          .filter(p => p && typeof p.text === 'string' && !p.thought)
+          .map(p => p.text)
+          .join('')
+          .trim();
+
+        if (!rawText) {
+          const reason = candidate && candidate.finishReason ? ' (' + candidate.finishReason + ')' : '';
+          throw new Error('Gemini returned an empty response' + reason + '. Please try again.');
+        }
+
+        if (rawText.startsWith('```')) {
+          const firstNl = rawText.indexOf(String.fromCharCode(10));
+          if (firstNl !== -1) rawText = rawText.slice(firstNl + 1);
+          if (rawText.endsWith('```')) rawText = rawText.slice(0, -3);
+          rawText = rawText.trim();
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (parseErr) {
+          throw new Error('Could not parse structured JSON from Gemini output. Try fewer cards or switch model.');
+        }
+
+        if (!parsed || !Array.isArray(parsed.cards) || parsed.cards.length === 0) {
+          throw new Error('Gemini did not return any flashcards. Try refining your topic or notes.');
+        }
+
+        const cleanCards = parsed.cards
+          .map(c => ({
+            id: uid('c'),
+            term: String(c.term || '').trim(),
+            definition: String(c.definition || '').trim(),
+            distractors: Array.isArray(c.distractors)
+              ? c.distractors.map(d => String(d || '').trim()).filter(Boolean).slice(0, 4)
+              : []
+          }))
+          .filter(c => c.term && c.definition);
+
+        if (cleanCards.length === 0) {
+          throw new Error('Generated cards were empty. Please add more detail to your prompt.');
+        }
+
+        const finalTitle = state.ai.customTitle.trim() || String(parsed.title || '').trim() || 'Gemini Study Deck';
+        const finalDesc = String(parsed.description || '').trim() || ('AI-generated deck (' + cleanCards.length + ' cards) powered by ' + model + '.');
+
+        const newDeck = {
+          id: uid('ai'),
+          title: finalTitle,
+          description: finalDesc,
+          source: 'ai',
+          model,
+          createdAt: Date.now(),
+          masteredIds: [],
+          cards: cleanCards
+        };
+
+        state.decks.unshift(newDeck);
+        saveDecks();
+        state.activeDeckId = newDeck.id;
+        safeSetStorage(STORAGE_KEYS.ACTIVE_DECK, newDeck.id);
+        syncDeckSessions(true);
+        state.ai.lastDeckId = newDeck.id;
+        state.ai.loading = false;
+        state.ai.statusMsg = '';
+        renderAll();
+        showToast('Generated ' + cleanCards.length + ' cards with AI distractors!', 'success');
+      } catch (err) {
+        state.ai.loading = false;
+        state.ai.statusMsg = '';
+        let msg = err && err.message ? err.message : 'Unexpected error calling Gemini API.';
+        if (err && (err.status === 400 || err.status === 403) && msg.toLowerCase().includes('key')) {
+          msg = 'Invalid or unauthorized Gemini API key. Check your key in the 3-step guide modal.';
+        } else if (err && err.status === 429) {
+          msg = 'Rate limit reached on your Gemini API key. Wait a few seconds or switch between Gemini 4 Hydrogen and Gemini 3.8 Flash.';
+        }
+        state.ai.error = msg;
+        renderWorkspace();
+        showToast('Generation failed', 'error');
+      }
+    }
+
+    /* Modals */
+    function openModal(name) {
+      state.modal = name;
+      renderModal();
+    }
+
+    function closeModal() {
+      state.modal = null;
+      state.confirmData = null;
+      renderModal();
+    }
+
+    function renderModal() {
+      const root = document.getElementById('modalRoot');
+      if (!root) return;
+      if (!state.modal) {
+        root.className = 'fixed inset-0 z-50 hidden';
+        root.innerHTML = '';
+        return;
+      }
+
+      root.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-up';
+      let innerHtml = '';
+
+      if (state.modal === 'apiGuide') {
+        innerHtml = `
+          <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-300 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-slate-900 dark:text-white">Get Your Free Gemini API Key</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">3 quick steps · Stored only in your browser</p>
+                </div>
+              </div>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close modal">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <ol class="space-y-3">
+                <li class="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <span class="w-6 h-6 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+                  <div class="text-sm">
+                    <p class="font-semibold text-slate-900 dark:text-white">Open Google AI Studio</p>
+                    <p class="text-slate-600 dark:text-slate-300 text-xs mt-0.5">Visit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium">aistudio.google.com/apikey</a> and sign in with your Google account.</p>
+                  </div>
+                </li>
+                <li class="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <span class="w-6 h-6 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+                  <div class="text-sm">
+                    <p class="font-semibold text-slate-900 dark:text-white">Create a Free API Key</p>
+                    <p class="text-slate-600 dark:text-slate-300 text-xs mt-0.5">Click <strong>"Create API key"</strong>. Google offers a generous free tier for Gemini models without requiring a credit card.</p>
+                  </div>
+                </li>
+                <li class="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <span class="w-6 h-6 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                  <div class="text-sm">
+                    <p class="font-semibold text-slate-900 dark:text-white">Paste &amp; Save Below</p>
+                    <p class="text-slate-600 dark:text-slate-300 text-xs mt-0.5">Your key stays exclusively in your browser's <code class="font-mono text-[11px]">localStorage</code> and is sent directly to Google's API when you click Generate.</p>
+                  </div>
+                </li>
+              </ol>
+
+              <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <label for="modalApiKeyInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Your Gemini API Key</label>
+                <div class="flex gap-2">
+                  <input id="modalApiKeyInput" type="password" value="${escapeHtml(state.apiKey)}" placeholder="AIzaSy..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                  <button type="button" onclick="saveApiKeyFromInput('modalApiKeyInput'); closeModal();" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">Save</button>
+                </div>
+                ${state.apiKey ? '<div class="mt-2 flex justify-between items-center text-xs"><span class="text-emerald-600 dark:text-emerald-400 font-medium">Key currently saved in browser</span><button type="button" onclick="clearApiKey(); closeModal();" class="text-rose-600 dark:text-rose-400 hover:underline font-medium">Remove Saved Key</button></div>' : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.modal === 'support') {
+        innerHtml = `
+          <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Support This Free Tool</h2>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Close">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-slate-600 dark:text-slate-300">
+              <p>StudySpark keeps every core feature—Flashcards, adaptive Learn mode, Practice Tests, Bulk Import, and Gemini AI deck generation—<strong>100% free with zero paywalls</strong>.</p>
+              <div class="p-4 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 space-y-2">
+                <p class="font-semibold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Ways to help keep StudySpark free</p>
+                <ul class="text-xs space-y-1.5 list-disc list-inside">
+                  <li>Share StudySpark with classmates, study groups, or teachers.</li>
+                  <li>Replace the footer <code class="font-mono">TIP_JAR_LINK</code> URL with your Ko-fi, Buy Me a Coffee, or GitHub Sponsors link when deploying.</li>
+                </ul>
+              </div>
+              <button type="button" onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors">Back to Studying</button>
+            </div>
+          </div>
+        `;
+      } else if (state.modal === 'confirm' && state.confirmData) {
+        innerHtml = `
+          <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="p-6 space-y-4">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(state.confirmData.title)}</h2>
+              <p class="text-sm text-slate-600 dark:text-slate-300">${escapeHtml(state.confirmData.message)}</p>
+              <div class="flex justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+                <button type="button" id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors">${escapeHtml(state.confirmData.confirmLabel || 'Confirm')}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.modal === 'export') {
+        const deck = getActiveDeck();
+        const exportText = getDeckExportText(deck);
+        innerHtml = `
+          <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Export Deck (${escapeHtml(deck ? deck.title : '')})</h2>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Close">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-3">
+              <p class="text-xs text-slate-500 dark:text-slate-400">Copy the Quizlet-compatible <code class="font-mono">Term - Definition</code> text below:</p>
+              <textarea readonly rows="8" onclick="this.select()" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs focus:outline-none">${escapeHtml(exportText)}</textarea>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Done</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      root.innerHTML = innerHtml;
+      root.onclick = closeModal;
+      if (state.modal === 'confirm' && state.confirmData && typeof state.confirmData.onConfirm === 'function') {
+        const btn = document.getElementById('confirmActionBtn');
+        if (btn) btn.onclick = state.confirmData.onConfirm;
+      }
+    }
+
+    /* Rendering Pipeline */
+    function renderAll() {
+      renderNav();
+      renderWorkspace();
+      renderSidebarStats();
+      renderModal();
+    }
+
+    function renderNav() {
+      const tabs = ['study', 'ai', 'create'];
+      tabs.forEach(t => {
+        const active = state.mainTab === t;
+        const desktopBtn = document.getElementById('navBtn-' + t);
+        if (desktopBtn) {
+          desktopBtn.className = active
+            ? 'nav-tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm flex items-center gap-1.5'
+            : 'nav-tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5';
+        }
+        const mobBtn = document.getElementById('mobileNavBtn-' + t);
+        if (mobBtn) {
+          mobBtn.className = active
+            ? 'flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center bg-indigo-600 text-white shadow-sm'
+            : 'flex-1 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        }
+      });
+
+      const keyBtn = document.getElementById('headerKeyStatusBtn');
+      if (keyBtn) {
+        const hasKey = Boolean(state.apiKey && state.apiKey.trim());
+        keyBtn.className = hasKey
+          ? 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors'
+          : 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors';
+        keyBtn.innerHTML = hasKey
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="hidden sm:inline">Gemini Key Ready</span><span class="sm:hidden">API Key</span>'
+          : '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="hidden sm:inline">Set Gemini Key</span><span class="sm:hidden">API Key</span>';
+      }
+    }
+
+    function renderWorkspace() {
+      const container = document.getElementById('mainWorkspace');
+      if (!container) return;
+      if (state.mainTab === 'study') {
+        container.innerHTML = renderStudyShell();
+      } else if (state.mainTab === 'ai') {
+        container.innerHTML = renderAiGeneratorView();
+      } else {
+        container.innerHTML = renderCreatorView();
+      }
+    }
+
+    function renderStudyShell() {
+      const deck = getActiveDeck();
+      if (!deck) {
+        return '<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-4"><h2 class="text-xl font-bold">No Study Decks Yet</h2><p class="text-sm text-slate-500">Create a deck, import notes, or restore the sample decks to get started.</p><div class="flex justify-center gap-3"><button type="button" onclick="resetSampleDecks()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Restore Sample Decks</button><button type="button" onclick="openCreatorNew()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold">Create Deck</button></div></div>';
+      }
+
+      const deckStripHtml = state.decks.map(d => {
+        const isActive = d.id === deck.id;
+        const badge = d.source === 'ai'
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">AI</span>'
+          : d.source === 'sample'
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">SAMPLE</span>'
+            : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">CUSTOM</span>';
+        return `
+          <button type="button" onclick="selectDeck('${escapeHtml(d.id)}')" class="shrink-0 text-left px-3.5 py-2.5 rounded-xl border transition-all flex flex-col gap-1 min-w-[200px] max-w-[260px] ${isActive ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20 shadow-sm' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
+            <div class="flex items-center justify-between gap-2 w-full">
+              ${badge}
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${d.cards.length} cards</span>
+            </div>
+            <span class="text-sm font-bold truncate w-full ${isActive ? 'text-indigo-900 dark:text-indigo-200' : 'text-slate-800 dark:text-slate-200'}">${escapeHtml(d.title)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const modes = [
+        { id: 'flashcards', label: 'Flashcards', icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>' },
+        { id: 'learn', label: 'Learn', icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>' },
+        { id: 'test', label: 'Test', icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>' },
+        { id: 'cards', label: 'All Terms (' + deck.cards.length + ')', icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>' }
+      ];
+
+      const modeButtonsHtml = modes.map(m => {
+        const active = state.studyMode === m.id;
+        return `
+          <button type="button" onclick="setStudyMode('${m.id}')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${active ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+            ${m.icon}
+            <span>${m.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      let studyBodyHtml = '';
+      if (state.studyMode === 'flashcards') studyBodyHtml = renderFlashcardsView(deck);
+      else if (state.studyMode === 'learn') studyBodyHtml = renderLearnView(deck);
+      else if (state.studyMode === 'test') studyBodyHtml = renderTestView(deck);
+      else studyBodyHtml = renderCardsListView(deck);
+
+      return `
+        <!-- Deck Switcher Strip -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Study Decks (${state.decks.length})</h2>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="setMainTab('ai')" class="text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline">+ AI Generate</button>
+              <span class="text-slate-300 dark:text-slate-700">·</span>
+              <button type="button" onclick="openCreatorNew()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ New / Import</button>
+            </div>
+          </div>
+          <div class="flex gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+            ${deckStripHtml}
+          </div>
+        </div>
+
+        <!-- Active Deck Header & Mode Tabs -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="space-y-1">
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">${escapeHtml(deck.title)}</h1>
+              <p class="text-sm text-slate-500 dark:text-slate-400">${escapeHtml(deck.description || '')}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="openDeckInEditor('${escapeHtml(deck.id)}')" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Edit</button>
+              <button type="button" onclick="copyDeckToClipboard('${escapeHtml(deck.id)}')" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Export</button>
+              <button type="button" onclick="confirmDeleteDeck('${escapeHtml(deck.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">Delete</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+            ${modeButtonsHtml}
+          </div>
+        </div>
+
+        <!-- Study Mode Workspace -->
+        <div class="animate-fade-up">
+          ${studyBodyHtml}
+        </div>
+      `;
+    }
+
+    function renderFlashcardsView(deck) {
+      if (!deck.cards.length) {
+        return '<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">This deck has no cards yet. Click Edit to add cards.</div>';
+      }
+      if (state.flashcards.order.length !== deck.cards.length) {
+        state.flashcards.order = deck.cards.map((_, i) => i);
+        state.flashcards.index = 0;
+      }
+      const realIdx = state.flashcards.order[state.flashcards.index] || 0;
+      const card = deck.cards[realIdx];
+      const total = deck.cards.length;
+      const currentNum = state.flashcards.index + 1;
+      const pct = Math.round((currentNum / total) * 100);
+      const isMastered = Array.isArray(deck.masteredIds) && deck.masteredIds.includes(card.id);
+
+      const frontLabel = state.flashcards.startWithDef ? 'DEFINITION' : 'TERM';
+      const backLabel = state.flashcards.startWithDef ? 'TERM' : 'DEFINITION';
+      const frontText = state.flashcards.startWithDef ? card.definition : card.term;
+      const backText = state.flashcards.startWithDef ? card.term : card.definition;
+
+      return `
+        <div class="space-y-4">
+          <!-- Controls Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">Card ${currentNum} of ${total}</span>
+              <button type="button" onclick="this.blur(); toggleCardMastered('${escapeHtml(card.id)}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${isMastered ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                ${isMastered ? 'Mastered' : 'Mark Mastered'}
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="this.blur(); toggleFlashcardDirection()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                Front: ${state.flashcards.startWithDef ? 'Definition' : 'Term'}
+              </button>
+              <button type="button" onclick="this.blur(); shuffleFlashcards()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Shuffle
+              </button>
+              ${state.flashcards.shuffled ? '<button type="button" onclick="this.blur(); resetFlashcardOrder()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Reset Order</button>' : ''}
+            </div>
+          </div>
+
+          <!-- 3D Flippable Flashcard -->
+          <div class="perspective-1200 w-full select-none">
+            <div id="flashcardInner" onclick="flipFlashcard()" role="button" tabindex="0" aria-label="Flip flashcard" class="card-inner relative w-full min-h-[300px] sm:min-h-[360px] cursor-pointer ${state.flashcards.flipped ? 'is-flipped' : ''}">
+              <!-- Front Face -->
+              <div class="backface-hidden absolute inset-0 rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-lg shadow-slate-200/50 dark:shadow-black/30 p-6 sm:p-10 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold tracking-wider">${frontLabel}</span>
+                  <span class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Click or press Space to flip</span>
+                </div>
+                <div class="flex-1 flex items-center justify-center text-center px-2 py-4">
+                  <p class="${state.flashcards.startWithDef ? 'text-lg sm:text-xl font-medium leading-relaxed' : 'text-2xl sm:text-3xl font-extrabold tracking-tight'} text-slate-900 dark:text-white">${escapeHtml(frontText)}</p>
+                </div>
+                <div class="flex justify-center">
+                  <span class="text-[11px] text-slate-400 dark:text-slate-500">Front · ${currentNum}/${total}</span>
+                </div>
+              </div>
+
+              <!-- Back Face -->
+              <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-3xl border-2 border-indigo-500/40 dark:border-indigo-500/50 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 shadow-lg shadow-indigo-500/10 p-6 sm:p-10 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-lg bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 text-[11px] font-bold tracking-wider">${backLabel}</span>
+                  <span class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Click or press Space to flip back</span>
+                </div>
+                <div class="flex-1 flex items-center justify-center text-center px-2 py-4">
+                  <p class="${state.flashcards.startWithDef ? 'text-2xl sm:text-3xl font-extrabold tracking-tight' : 'text-lg sm:text-2xl font-medium leading-relaxed'} text-slate-800 dark:text-slate-100">${escapeHtml(backText)}</p>
+                </div>
+                <div class="flex justify-center">
+                  <span class="text-[11px] text-indigo-500 dark:text-indigo-400 font-medium">Back · ${currentNum}/${total}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300" style="width: ${pct}%"></div>
+          </div>
+
+          <!-- Prev / Flip / Next Buttons -->
+          <div class="flex items-center justify-between gap-3">
+            <button type="button" onclick="this.blur(); stepFlashcard(-1)" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition-colors shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              Previous
+            </button>
+            <button type="button" onclick="this.blur(); flipFlashcard()" class="flex-1 sm:flex-none px-7 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm shadow-indigo-500/25">
+              Flip Card
+            </button>
+            <button type="button" onclick="this.blur(); stepFlashcard(1)" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition-colors shadow-sm">
+              Next
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- Keyboard Shortcuts Hint -->
+          <div class="hidden sm:flex items-center justify-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
+            <span><kbd class="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[11px]">Space</kbd> Flip</span>
+            <span><kbd class="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[11px]">←</kbd> / <kbd class="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[11px]">→</kbd> Navigate</span>
+            <span><kbd class="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[11px]">S</kbd> Shuffle</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLearnView(deck) {
+      if (!deck.cards.length) return '';
+      const items = state.learn.items;
+      const total = items.length;
+      const unseenCount = items.filter(i => i.level === 0).length;
+      const familiarCount = items.filter(i => i.level === 1).length;
+      const masteredCount = items.filter(i => i.level === 2).length;
+      const progressPct = total > 0 ? Math.round(((familiarCount + masteredCount * 2) / (total * 2)) * 100) : 0;
+
+      const headerBar = `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">Needs Review: ${unseenCount}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-xs font-semibold text-amber-700 dark:text-amber-300">Familiar (1/2): ${familiarCount}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Mastered: ${masteredCount}/${total}</span>
+              ${state.learn.focusCardIds ? '<button type="button" onclick="initLearnSession(null); renderWorkspace();" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:underline">Focused Review · Switch to Full Deck</button>' : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="setLearnDirection(this.value)" aria-label="Answer direction" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold">
+                <option value="term-to-def" ${state.learn.direction === 'term-to-def' ? 'selected' : ''}>Prompt: Term → Answer: Def</option>
+                <option value="def-to-term" ${state.learn.direction === 'def-to-term' ? 'selected' : ''}>Prompt: Def → Answer: Term</option>
+              </select>
+              <button type="button" onclick="initLearnSession(state.learn.focusCardIds); renderWorkspace();" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Restart</button>
+            </div>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-amber-500 via-indigo-500 to-emerald-500 transition-all duration-300" style="width: ${progressPct}%"></div>
+          </div>
+        </div>
+      `;
+
+      if (!state.learn.activeId || masteredCount === total) {
+        const totalMisses = items.reduce((acc, i) => acc + i.misses, 0);
+        return headerBar + `
+          <div class="mt-4 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white">All ${total} Terms Mastered!</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">You completed both Multiple Choice and Typed Recall for every term${totalMisses > 0 ? ' (with ' + totalMisses + ' review retries conquered)' : ' without a single miss'}.</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button type="button" onclick="initLearnSession(null); renderWorkspace();" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">Learn Full Deck Again</button>
+              <button type="button" onclick="setStudyMode('test')" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition-colors">Take Practice Test</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const activeItem = items.find(i => i.card.id === state.learn.activeId);
+      const card = activeItem.card;
+      const promptLabel = state.learn.direction === 'def-to-term' ? 'DEFINITION' : 'TERM';
+      const answerLabel = state.learn.direction === 'def-to-term' ? 'TERM' : 'DEFINITION';
+      const promptText = state.learn.direction === 'def-to-term' ? card.definition : card.term;
+      const expectedAnswer = state.learn.direction === 'def-to-term' ? card.term : card.definition;
+
+      let interactionHtml = '';
+      if (state.learn.currentMode === 'mc') {
+        const optionsHtml = state.learn.currentOptions.map((opt, idx) => {
+          const isSelected = state.learn.selectedOption === idx;
+          const isThisCorrect = normalizeText(opt) === normalizeText(expectedAnswer);
+          let btnStyle = 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30';
+          if (state.learn.answered) {
+            if (isThisCorrect) {
+              btnStyle = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-500/20';
+            } else if (isSelected && !isThisCorrect) {
+              btnStyle = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100 ring-2 ring-rose-500/20';
+            } else {
+              btnStyle = 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 opacity-60';
+            }
+          }
+          return `
+            <button type="button" ${state.learn.answered ? 'disabled' : ''} onclick="answerLearnMC(${idx})" class="w-full text-left p-4 rounded-2xl border-2 transition-all flex items-start gap-3.5 ${btnStyle}">
+              <span class="w-7 h-7 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold flex items-center justify-center text-slate-600 dark:text-slate-300">${idx + 1}</span>
+              <span class="text-sm sm:text-base font-medium leading-snug pt-0.5">${escapeHtml(opt)}</span>
+            </button>
+          `;
+        }).join('');
+
+        interactionHtml = `
+          <div class="space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Choose the matching ${answerLabel} (keys 1–${state.learn.currentOptions.length})</p>
+            <div class="grid grid-cols-1 gap-2.5">${optionsHtml}</div>
+          </div>
+        `;
+      } else {
+        interactionHtml = `
+          <div class="space-y-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Type the matching ${answerLabel} to master this term</p>
+            ${!state.learn.answered ? `
+              <form onsubmit="event.preventDefault(); submitLearnTyped(false);" class="space-y-3">
+                <input id="learnTypedInput" type="text" autocomplete="off" value="${escapeHtml(state.learn.userTyped)}" oninput="state.learn.userTyped = this.value" placeholder="Type your answer here..." class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-base focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onclick="submitLearnTyped(true)" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Don't know</button>
+                  <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">Check Answer</button>
+                </div>
+              </form>
+            ` : `
+              <div class="p-4 rounded-2xl border ${state.learn.wasCorrect ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40' : 'border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/40'} space-y-2">
+                <div class="text-xs font-bold uppercase tracking-wider ${state.learn.wasCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
+                  ${state.learn.wasCorrect ? (state.learn.overridden ? 'Marked Correct (Mastered!)' : 'Correct — Term Mastered!') : 'Not quite — we\'ll bring this card back for review'}
+                </div>
+                ${!state.learn.wasCorrect && state.learn.userTyped ? '<div class="text-sm"><span class="text-slate-500 dark:text-slate-400">You typed:</span> <span class="line-through text-rose-700 dark:text-rose-300">' + escapeHtml(state.learn.userTyped) + '</span></div>' : ''}
+                <div class="text-sm"><span class="text-slate-500 dark:text-slate-400">Correct answer:</span> <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(expectedAnswer)}</span></div>
+                ${!state.learn.wasCorrect ? '<div class="pt-1"><button type="button" onclick="overrideLearnCorrect()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Override: I was right (typo / synonym)</button></div>' : ''}
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      const feedbackFooter = state.learn.answered ? `
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm font-semibold ${state.learn.wasCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+            ${state.learn.wasCorrect
+              ? (activeItem.level === 2 ? 'Mastered! Removed from queue.' : 'Nice! Next time you\'ll type it to master.')
+              : 'Missed — re-queued so you can practice it again.'}
+          </div>
+          <button type="button" id="learnNextBtn" onclick="advanceLearnMode()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">Continue →</button>
+        </div>
+      ` : '';
+
+      return headerBar + `
+        <div class="mt-4 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-6">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold tracking-wider">${promptLabel}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">${state.learn.currentMode === 'mc' ? 'Multiple Choice' : 'Written Recall'}</span>
+            </div>
+            ${activeItem.misses > 0 ? '<span class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-300 text-[11px] font-bold">Missed ' + activeItem.misses + '× · Let\'s nail it</span>' : ''}
+          </div>
+          <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(promptText)}</div>
+          ${interactionHtml}
+          ${feedbackFooter}
+        </div>
+      `;
+    }
+
+    function renderTestView(deck) {
+      if (!deck.cards.length) return '';
+      if (state.test.phase === 'config') {
+        const maxQ = deck.cards.length;
+        const val = Math.min(maxQ, Math.max(1, state.test.config.count));
+        return `
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-6">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Customize Practice Test</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Generate an instant graded quiz from <strong>${escapeHtml(deck.title)}</strong> (${maxQ} cards available).</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Question Count: <span class="text-indigo-600 dark:text-indigo-400 font-bold">${val}</span> / ${maxQ}</label>
+                <input type="range" min="1" max="${maxQ}" value="${val}" oninput="state.test.config.count = parseInt(this.value, 10); renderWorkspace();" class="w-full accent-indigo-600" />
+                <div class="flex justify-between text-[11px] text-slate-400"><span>1</span><span>${maxQ}</span></div>
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Prompt Direction</label>
+                <select onchange="state.test.config.direction = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-medium">
+                  <option value="term-to-def" ${state.test.config.direction === 'term-to-def' ? 'selected' : ''}>Term → Definition</option>
+                  <option value="def-to-term" ${state.test.config.direction === 'def-to-term' ? 'selected' : ''}>Definition → Term</option>
+                  <option value="mixed" ${state.test.config.direction === 'mixed' ? 'selected' : ''}>Mixed Both Ways</option>
+                </select>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <span class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Question Formats</span>
+              <div class="flex flex-wrap gap-3">
+                <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer text-sm font-medium">
+                  <input type="checkbox" ${state.test.config.includeMC ? 'checked' : ''} onchange="state.test.config.includeMC = this.checked" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                  Multiple Choice
+                </label>
+                <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer text-sm font-medium">
+                  <input type="checkbox" ${state.test.config.includeTF ? 'checked' : ''} onchange="state.test.config.includeTF = this.checked" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                  True / False
+                </label>
+              </div>
+            </div>
+            <div class="pt-2">
+              <button type="button" onclick="generatePracticeTest()" class="w-full sm:w-auto px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm shadow-indigo-500/25 transition-colors">Start Practice Test</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.test.phase === 'taking') {
+        const answeredCount = Object.keys(state.test.answers).length;
+        const total = state.test.questions.length;
+        const qCards = state.test.questions.map((q, idx) => {
+          const chosen = state.test.answers[q.id];
+          if (q.type === 'mc') {
+            const optsHtml = q.options.map((opt, oIdx) => {
+              const selected = chosen === opt;
+              return `
+                <button type="button" onclick="setTestAnswer('${q.id}', decodeURIComponent('${encodeURIComponent(opt)}'))" class="w-full text-left p-3.5 rounded-xl border-2 text-sm font-medium transition-all flex items-start gap-3 ${selected ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-100' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}">
+                  <span class="w-6 h-6 shrink-0 rounded-full text-xs font-bold flex items-center justify-center ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${String.fromCharCode(65 + oIdx)}</span>
+                  <span class="pt-0.5">${escapeHtml(opt)}</span>
+                </button>
+              `;
+            }).join('');
+            return `
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Question ${idx + 1} · Multiple Choice</span>
+                  <span class="text-xs text-slate-400">${q.direction === 'def-to-term' ? 'Identify Term' : 'Identify Definition'}</span>
+                </div>
+                <p class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(q.prompt)}</p>
+                <div class="grid grid-cols-1 gap-2">${optsHtml}</div>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Question ${idx + 1} · True or False</span>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2">
+                  <p class="text-xs font-bold uppercase tracking-wider text-slate-400">${q.direction === 'def-to-term' ? 'Definition' : 'Term'}</p>
+                  <p class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(q.prompt)}</p>
+                  <p class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-2">Proposed Match</p>
+                  <p class="text-sm sm:text-base text-slate-700 dark:text-slate-200">${escapeHtml(q.shownStatement)}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <button type="button" onclick="setTestAnswer('${q.id}', 'True')" class="py-3 rounded-xl border-2 text-sm font-bold transition-all ${chosen === 'True' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}">True</button>
+                  <button type="button" onclick="setTestAnswer('${q.id}', 'False')" class="py-3 rounded-xl border-2 text-sm font-bold transition-all ${chosen === 'False' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}">False</button>
+                </div>
+              </div>
+            `;
+          }
+        }).join('');
+
+        return `
+          <div class="space-y-4">
+            <div class="sticky top-16 z-20 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              <div class="text-sm font-semibold">Answered <span class="text-indigo-600 dark:text-indigo-400 font-bold">${answeredCount}</span> of ${total}</div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="state.test.phase = 'config'; renderWorkspace();" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Change Settings</button>
+                <button type="button" onclick="submitPracticeTest()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Submit &amp; Grade Test</button>
+              </div>
+            </div>
+            ${qCards}
+            <div class="flex justify-end pt-2">
+              <button type="button" onclick="submitPracticeTest()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md">Submit &amp; View Score Breakdown</button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* Test Results Breakdown */
+      const res = state.test.results;
+      if (!res) return '';
+      const scoreColor = res.percent >= 80 ? 'text-emerald-600 dark:text-emerald-400' : res.percent >= 60 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
+      const reviewRows = res.breakdown.map((item, idx) => `
+        <div class="rounded-2xl border p-4 sm:p-5 space-y-2 ${item.isCorrect ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20'}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Q${idx + 1} · ${item.type === 'mc' ? 'Multiple Choice' : 'True / False'}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${item.isCorrect ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/70 dark:text-rose-300'}">${item.isCorrect ? 'Correct' : 'Incorrect'}</span>
+          </div>
+          <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.prompt)}</p>
+          ${item.type === 'tf' ? '<p class="text-xs text-slate-600 dark:text-slate-300">Statement shown: "' + escapeHtml(item.shownStatement) + '"</p>' : ''}
+          <div class="text-sm space-y-1 pt-1">
+            <div><span class="text-slate-500 dark:text-slate-400">Your answer:</span> <span class="font-semibold ${item.isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">${item.userAnswer ? escapeHtml(item.userAnswer) : '<em>Unanswered</em>'}</span></div>
+            ${!item.isCorrect ? '<div><span class="text-slate-500 dark:text-slate-400">Correct answer:</span> <span class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(item.correctAnswer) + '</span></div>' : ''}
+            ${item.type === 'tf' && !item.isTrue ? '<div class="text-xs text-slate-600 dark:text-slate-300"><span class="font-semibold">Actual match:</span> ' + escapeHtml(item.actualAnswer) + '</div>' : ''}
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="space-y-5">
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div class="space-y-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Practice Test Results</span>
+                <div class="flex items-baseline gap-3">
+                  <span class="text-5xl font-black ${scoreColor}">${res.percent}%</span>
+                  <span class="text-base font-semibold text-slate-600 dark:text-slate-300">${res.correct} / ${res.total} Correct</span>
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${res.mcTotal > 0 ? '<span class="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Multiple Choice: ' + res.mcCorrect + '/' + res.mcTotal + '</span>' : ''}
+                  ${res.tfTotal > 0 ? '<span class="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold">True / False: ' + res.tfCorrect + '/' + res.tfTotal + '</span>' : ''}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2.5">
+                ${res.missedIds.length > 0 ? '<button type="button" onclick="launchLearnFromMissed(' + JSON.stringify(res.missedIds).replaceAll('"', '&quot;') + ')" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors">Study ' + res.missedIds.length + ' Missed in Learn</button>' : ''}
+                <button type="button" onclick="generatePracticeTest()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">Retake New Test</button>
+                <button type="button" onclick="state.test.phase = 'config'; renderWorkspace();" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Test Settings</button>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Question Breakdown</h3>
+            ${reviewRows}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCardsListView(deck) {
+      const q = state.cardsSearch.toLowerCase().trim();
+      const filtered = deck.cards
+        .map((c, idx) => ({ c, idx }))
+        .filter(({ c }) => !q || c.term.toLowerCase().includes(q) || c.definition.toLowerCase().includes(q));
+
+      const rowsHtml = filtered.map(({ c, idx }) => {
+        const isMastered = Array.isArray(deck.masteredIds) && deck.masteredIds.includes(c.id);
+        return `
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
+              <div class="sm:col-span-4 font-bold text-slate-900 dark:text-white">${escapeHtml(c.term)}</div>
+              <div class="sm:col-span-8 text-sm text-slate-600 dark:text-slate-300 sm:border-l sm:border-slate-100 dark:sm:border-slate-800 sm:pl-4">${escapeHtml(c.definition)}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="toggleCardMastered('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${isMastered ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">${isMastered ? 'Mastered' : 'Learning'}</button>
+              <button type="button" onclick="jumpToFlashcard(${idx})" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:underline">Flip</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <input type="search" value="${escapeHtml(state.cardsSearch)}" oninput="state.cardsSearch = this.value; renderWorkspace();" placeholder="Search terms or definitions..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <button type="button" onclick="openDeckInEditor('${escapeHtml(deck.id)}')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">+ Add / Edit Cards</button>
+          </div>
+          <div class="space-y-2.5">
+            ${rowsHtml || '<div class="p-8 text-center text-sm text-slate-500">No cards match your search.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAiGeneratorView() {
+      const hasKey = Boolean(state.apiKey && state.apiKey.trim());
+      const lastDeck = state.ai.lastDeckId ? state.decks.find(d => d.id === state.ai.lastDeckId) : null;
+
+      const lastDeckPreviewHtml = lastDeck ? `
+        <div class="rounded-3xl border-2 border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4 animate-fade-up">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold">Deck Ready!</span>
+              <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mt-1">${escapeHtml(lastDeck.title)}</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(lastDeck.description)} · ${lastDeck.cards.length} cards + AI quiz distractors</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="selectDeck('${escapeHtml(lastDeck.id)}'); setStudyMode('flashcards');" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Study Flashcards</button>
+              <button type="button" onclick="selectDeck('${escapeHtml(lastDeck.id)}'); setStudyMode('learn');" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">Learn Mode</button>
+              <button type="button" onclick="selectDeck('${escapeHtml(lastDeck.id)}'); setStudyMode('test');" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">Practice Test</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+            ${lastDeck.cards.map(c => `
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-xs space-y-1">
+                <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(c.term)}</div>
+                <div class="text-slate-600 dark:text-slate-300">${escapeHtml(c.definition)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="space-y-6">
+          <!-- Gemini BYOK Security Card -->
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                </div>
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Bring Your Own Gemini API Key</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Stored exclusively in your browser's <code class="font-mono">localStorage</code>. Direct browser-to-Google calls.</p>
+                </div>
+              </div>
+              <button type="button" onclick="openModal('apiGuide')" class="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-xs font-bold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition-colors">How to get a free key (3 steps)</button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1">
+                <input id="aiTabKeyInput" type="${state.showApiKeyText ? 'text' : 'password'}" value="${escapeHtml(state.apiKey)}" placeholder="Paste your Google AI Studio key (AIza...)" class="w-full pl-3.5 pr-16 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                <button type="button" onclick="state.showApiKeyText = !state.showApiKeyText; renderWorkspace();" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">${state.showApiKeyText ? 'Hide' : 'Show'}</button>
+              </div>
+              <button type="button" onclick="saveApiKeyFromInput('aiTabKeyInput')" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">Save Key</button>
+              ${hasKey ? '<button type="button" onclick="clearApiKey()" class="px-4 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-sm font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40">Clear</button>' : ''}
+            </div>
+          </div>
+
+          <!-- AI Generator Form -->
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-5">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">AI Flashcard &amp; Quiz Generator</h1>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Paste lecture notes, textbook excerpts, or any study topic. Gemini generates structured flashcards plus smart quiz distractors automatically.</p>
+            </div>
+
+            <!-- Quick Topic Chips -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate-400">Try an example:</span>
+              <button type="button" onclick="setAiExample('Photosynthesis light-dependent reactions and Calvin cycle')" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors">Photosynthesis</button>
+              <button type="button" onclick="setAiExample('U.S. Constitutional Amendments 1 through 10 (Bill of Rights)')" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors">Bill of Rights</button>
+              <button type="button" onclick="setAiExample('JavaScript Promises, async/await, and the Event Loop')" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors">JS Async / Event Loop</button>
+            </div>
+
+            <div class="space-y-2">
+              <label for="aiPromptInput" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Study Notes or Topic</label>
+              <textarea id="aiPromptInput" rows="6" oninput="state.ai.prompt = this.value" placeholder="Paste your class notes, syllabus outline, or enter a topic (e.g., Organic Chemistry Functional Groups)..." class="w-full p-4 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm leading-relaxed focus:ring-2 focus:ring-indigo-500 focus:outline-none">${escapeHtml(state.ai.prompt)}</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Cards</label>
+                <select onchange="state.ai.count = parseInt(this.value, 10)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-medium">
+                  <option value="5" ${state.ai.count === 5 ? 'selected' : ''}>5 Cards</option>
+                  <option value="10" ${state.ai.count === 10 ? 'selected' : ''}>10 Cards</option>
+                  <option value="15" ${state.ai.count === 15 ? 'selected' : ''}>15 Cards</option>
+                  <option value="20" ${state.ai.count === 20 ? 'selected' : ''}>20 Cards</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Level</label>
+                <select onchange="state.ai.difficulty = this.value" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-medium">
+                  <option value="Introductory" ${state.ai.difficulty === 'Introductory' ? 'selected' : ''}>Introductory</option>
+                  <option value="AP / Honors" ${state.ai.difficulty === 'AP / Honors' ? 'selected' : ''}>AP / Honors</option>
+                  <option value="University" ${state.ai.difficulty === 'University' ? 'selected' : ''}>University</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Gemini Model</label>
+                <select onchange="setSelectedModel(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-medium">
+                  <option value="gemini-4-hydrogen" ${state.selectedModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen (Default)</option>
+                  <option value="gemini-3.8-flash" ${state.selectedModel === 'gemini-3.8-flash' ? 'selected' : ''}>gemini-3.8-flash (Fast)</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Deck Title (Optional)</label>
+                <input type="text" value="${escapeHtml(state.ai.customTitle)}" oninput="state.ai.customTitle = this.value" placeholder="Auto-generated" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            ${state.ai.error ? `<div class="p-4 rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-sm text-rose-700 dark:text-rose-300">${escapeHtml(state.ai.error)}</div>` : ''}
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div class="text-xs text-slate-500 dark:text-slate-400">
+                ${state.ai.loading ? escapeHtml(state.ai.statusMsg) : 'Uses structured JSON output for instant flashcards, Learn mode &amp; Practice Tests.'}
+              </div>
+              <button type="button" ${state.ai.loading ? 'disabled' : ''} onclick="generateDeckWithGemini()" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 text-white text-sm font-bold shadow-md shadow-indigo-500/20 transition-all">
+                ${state.ai.loading ? '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Generating...' : '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg> Generate Deck with Gemini'}
+              </button>
+            </div>
+          </div>
+
+          ${lastDeckPreviewHtml}
+        </div>
+      `;
+    }
+
+    function renderCreatorView() {
+      const { parsed, skipped } = parseBulkImportText(state.editor.importText, state.editor.delimiter, state.editor.customDelimiter);
+      const isEditing = Boolean(state.editor.editingDeckId);
+
+      const cardsRowsHtml = state.editor.cards.map((c, idx) => `
+        <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400">CARD ${idx + 1}</span>
+            <button type="button" onclick="removeEditorCard(${idx})" class="text-xs font-semibold text-rose-500 hover:text-rose-600">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Term</label>
+              <input type="text" value="${escapeHtml(c.term)}" oninput="updateEditorCardField(${idx}, 'term', this.value)" placeholder="Enter term..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Definition</label>
+              <input type="text" value="${escapeHtml(c.definition)}" oninput="updateEditorCardField(${idx}, 'definition', this.value)" placeholder="Enter definition..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="space-y-6">
+          <!-- Deck Metadata -->
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">${isEditing ? 'Edit Study Deck' : 'Create or Import a Deck'}</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Saved automatically in your browser's <code class="font-mono text-xs">localStorage</code>.</p>
+              </div>
+              ${isEditing ? '<button type="button" onclick="openCreatorNew()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Switch to New Deck</button>' : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Deck Title</label>
+                <input type="text" value="${escapeHtml(state.editor.title)}" oninput="state.editor.title = this.value" placeholder="e.g., Spanish Irregular Verbs" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Description (Optional)</label>
+                <input type="text" value="${escapeHtml(state.editor.description)}" oninput="state.editor.description = this.value" placeholder="Short summary of this study set..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Bulk Import Box (Quizlet Compatible) -->
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Bulk Import Text (Quizlet Compatible)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Paste one <code class="font-mono">Term - Definition</code> pair per line, or use Tab / Comma / Custom delimiters.</p>
+              </div>
+              <button type="button" onclick="loadSampleImportText()" class="self-start sm:self-auto px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Load Example Text</button>
+            </div>
+            <textarea rows="5" oninput="state.editor.importText = this.value; document.getElementById('importLiveStats').textContent = getLiveImportSummary();" placeholder="Mitochondria - Powerhouse of the cell&#10;Ribosome - Synthesizes proteins" class="w-full p-4 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">${escapeHtml(state.editor.importText)}</textarea>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-xs font-semibold text-slate-500">Separator:</label>
+                <select onchange="state.editor.delimiter = this.value; renderWorkspace();" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold">
+                  <option value=" - " ${state.editor.delimiter === ' - ' ? 'selected' : ''}>Hyphen ( - )</option>
+                  <option value="tab" ${state.editor.delimiter === 'tab' ? 'selected' : ''}>Tab (Quizlet Export)</option>
+                  <option value="," ${state.editor.delimiter === ',' ? 'selected' : ''}>Comma ( , )</option>
+                  <option value=":" ${state.editor.delimiter === ':' ? 'selected' : ''}>Colon ( : )</option>
+                  <option value="custom" ${state.editor.delimiter === 'custom' ? 'selected' : ''}>Custom</option>
+                </select>
+                ${state.editor.delimiter === 'custom' ? '<input type="text" value="' + escapeHtml(state.editor.customDelimiter) + '" oninput="state.editor.customDelimiter = this.value" class="w-16 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono" />' : ''}
+                <span id="importLiveStats" class="text-xs font-medium text-indigo-600 dark:text-indigo-400">${parsed.length > 0 ? parsed.length + ' ready to import' + (skipped > 0 ? ' (' + skipped + ' skipped)' : '') : ''}</span>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="applyBulkImportToEditor(false)" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">Append to Cards Below</button>
+                <button type="button" onclick="applyBulkImportToEditor(true)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Replace Cards</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Card List Editor -->
+          <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Cards (${state.editor.cards.length})</h2>
+              <button type="button" onclick="addEditorCard()" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors">+ Add Card</button>
+            </div>
+            <div class="space-y-3">
+              ${cardsRowsHtml}
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" onclick="addEditorCard()" class="px-4 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 transition-colors">+ Add Another Card</button>
+              <button type="button" onclick="saveEditorDeck()" class="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm shadow-indigo-500/25 transition-colors">${isEditing ? 'Save Changes to Deck' : 'Save &amp; Study Deck'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getLiveImportSummary() {
+      const { parsed, skipped } = parseBulkImportText(state.editor.importText, state.editor.delimiter, state.editor.customDelimiter);
+      if (parsed.length === 0 && skipped === 0) return '';
+      return parsed.length + ' ready to import' + (skipped > 0 ? ' (' + skipped + ' skipped)' : '');
+    }
+
+    function renderSidebarStats() {
+      const box = document.getElementById('sidebarStats');
+      if (!box) return;
+      const deck = getActiveDeck();
+      const totalCards = deck ? deck.cards.length : 0;
+      const mastered = deck && Array.isArray(deck.masteredIds) ? deck.masteredIds.filter(id => deck.cards.some(c => c.id === id)).length : 0;
+      const masteryPct = totalCards > 0 ? Math.round((mastered / totalCards) * 100) : 0;
+
+      box.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Deck Mastery</h3>
+            <span class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">${masteryPct}%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: ${masteryPct}%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+              <div class="text-lg font-extrabold text-slate-900 dark:text-white">${mastered}/${totalCards}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Mastered</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+              <div class="text-lg font-extrabold text-slate-900 dark:text-white">${state.decks.length}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Saved Decks</div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quick Actions</p>
+            <button type="button" onclick="setMainTab('ai')" class="w-full py-2 px-3 rounded-xl bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 text-xs font-semibold text-left transition-colors">✨ Generate Deck with Gemini AI</button>
+            <button type="button" onclick="openCreatorNew()" class="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold text-left transition-colors">📋 Import Quizlet Text</button>
+            <button type="button" onclick="resetSampleDecks()" class="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-semibold text-left transition-colors">↺ Restore Sample Decks</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* Keyboard Shortcuts */
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && state.modal) {
+        closeModal();
+        return;
+      }
+      if (state.modal) return;
+
+      const activeEl = document.activeElement;
+      const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable);
+      if (isTyping) return;
+
+      if (state.mainTab === 'study' && state.studyMode === 'flashcards') {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handledSpaceKey = true;
+          flipFlashcard();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stepFlashcard(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          stepFlashcard(1);
+        } else if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          shuffleFlashcards();
+        }
+      } else if (state.mainTab === 'study' && state.studyMode === 'learn') {
+        if (!state.learn.answered && state.learn.currentMode === 'mc') {
+          const num = parseInt(e.key, 10);
+          if (num >= 1 && num <= state.learn.currentOptions.length) {
+            e.preventDefault();
+            answerLearnMC(num - 1);
+          }
+        }
+      }
+    });
+
+    document.addEventListener('keyup', function(e) {
+      if (e.code === 'Space' && handledSpaceKey) {
+        e.preventDefault();
+        handledSpaceKey = false;
+      }
+    });
+
+    initState();
+  </script>
+</body>
+</html>
+```
